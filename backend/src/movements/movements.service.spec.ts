@@ -268,8 +268,7 @@ describe('MovementsService', () => {
         { note: 'Recibido' },
         null,
         2,
-        'USER',
-        2,
+        'ADMIN',
       );
 
       expect(result.status).toBe('COMPLETADO');
@@ -339,22 +338,34 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirm(1, 1, { note: 'Test' }, null, 2, 'USER', 2),
+        service.confirm(1, 1, { note: 'Test' }, null, 2, 'ADMIN'),
       ).rejects.toThrow(ConflictException);
 
       expect(txAssetUpdate).not.toHaveBeenCalled();
     });
 
-    it('should throw ForbiddenException if non-admin tries to confirm movement for another custodian', async () => {
+    it('should throw ForbiddenException if a USER (even the receiving custodian) tries to confirm', async () => {
       prisma.assetMovement.findUnique.mockResolvedValue(mockMovement);
 
       await expect(
-        service.confirm(1, 1, { note: 'Test' }, null, 999, 'USER', 999),
+        service.confirm(1, 1, { note: 'Test' }, null, 2, 'USER'),
       ).rejects.toThrow(ForbiddenException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 
   describe('reject', () => {
+    it('should throw ForbiddenException if a USER tries to reject', async () => {
+      prisma.assetMovement.findUnique.mockResolvedValue(mockMovement);
+
+      await expect(service.reject(1, 1, 'USER')).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      expect(prisma.assetMovement.updateMany).not.toHaveBeenCalled();
+    });
+
     it('should reject a pending movement', async () => {
       prisma.assetMovement.findUnique.mockResolvedValue(mockMovement);
       prisma.assetMovement.updateMany.mockResolvedValue({ count: 1 });
@@ -474,8 +485,7 @@ describe('MovementsService', () => {
         { note: 'Recibido' },
         null,
         2,
-        'USER',
-        2,
+        'ADMIN',
       );
 
       expect(result).toEqual({ groupId: 'group-1', count: 1 });
@@ -487,6 +497,16 @@ describe('MovementsService', () => {
         where: { id: { in: [mockGroupMovement.assetId] } },
         data: { custodianId: mockGroupMovement.toCustodianId },
       });
+    });
+
+    it('should throw ForbiddenException if a USER tries to confirm a group', async () => {
+      prisma.assetMovement.findMany.mockResolvedValue([mockGroupMovement]);
+
+      await expect(
+        service.confirmBulk('group-1', { note: 'Test' }, null, 2, 'USER'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException if updateMany reports fewer rows than the pre-read movements, without touching any asset', async () => {
@@ -539,10 +559,47 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirmBulk('group-1', { note: 'Test' }, null, 2, 'USER', 2),
+        service.confirmBulk('group-1', { note: 'Test' }, null, 2, 'ADMIN'),
       ).rejects.toThrow(ConflictException);
 
       expect(txAssetUpdateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('rejectBulk', () => {
+    it('should throw ForbiddenException if a USER tries to reject a group', async () => {
+      prisma.assetMovement.findMany.mockResolvedValue([mockMovement]);
+
+      await expect(service.rejectBulk('group-1', 'USER')).rejects.toThrow(
+        ForbiddenException,
+      );
+
+      expect(prisma.assetMovement.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('should reject all pending movements in a group for ADMIN', async () => {
+      prisma.assetMovement.findMany.mockResolvedValue([mockMovement]);
+      prisma.assetMovement.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.rejectBulk('group-1', 'ADMIN');
+
+      expect(result).toEqual({ groupId: 'group-1', count: 1 });
+    });
+  });
+
+  describe('findAllPending', () => {
+    it('should return every pending movement ordered by newest first', async () => {
+      prisma.assetMovement.findMany.mockResolvedValue([mockMovement]);
+
+      const result = await service.findAllPending();
+
+      expect(result).toEqual([mockMovement]);
+      expect(prisma.assetMovement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { status: 'PENDIENTE' },
+          orderBy: { createdAt: 'desc' },
+        }),
+      );
     });
   });
 
