@@ -8,7 +8,6 @@ import {
   Building2,
   Package,
   MapPin,
-  DollarSign,
   AlertTriangle,
   AlertCircle,
   Clock,
@@ -27,14 +26,12 @@ interface AdminStats {
   custodians: number;
   assets: number;
   locations: number;
-  totalValue: number;
   withoutCustodian: number;
   withoutLocation: number;
 }
 
 interface CustodianStats {
   assets: number;
-  totalValue: number;
 }
 
 interface StatCardProps {
@@ -193,7 +190,6 @@ export default function HomePage() {
             custodians: custodians.meta.total,
             assets: stats.total,
             locations: locations.meta.total,
-            totalValue: stats.totalValue,
             withoutCustodian: stats.withoutCustodian,
             withoutLocation: stats.withoutLocation,
           });
@@ -203,7 +199,6 @@ export default function HomePage() {
           if (isCancelled) return;
           setCustodianStats({
             assets: stats.total,
-            totalValue: stats.totalValue,
           });
           setPendingMovements(pending || []);
         }
@@ -221,9 +216,6 @@ export default function HomePage() {
     };
   }, [user, isAdmin, reloadCount]);
 
-  const fmt = (n: number) =>
-    n.toLocaleString('es-EC', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-
   return (
     <div className="space-y-8">
       <div>
@@ -235,7 +227,7 @@ export default function HomePage() {
         <StatsError message={error} onRetry={() => setReloadCount((count) => count + 1)} />
       ) : isAdmin ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               href="/admin/assets"
               icon={Package}
@@ -243,14 +235,6 @@ export default function HomePage() {
               label="Activos"
               value={adminStats?.assets ?? 0}
               sub="Total de bienes registrados"
-              isLoading={isLoading}
-            />
-            <StatCard
-              icon={DollarSign}
-              color="text-primary bg-accent"
-              label="Valor total del parque"
-              value={isLoading ? EMPTY_FIELD : fmt(adminStats?.totalValue ?? 0)}
-              sub="Suma del valor actual de todos los activos"
               isLoading={isLoading}
             />
             <StatCard
@@ -293,7 +277,7 @@ export default function HomePage() {
         </>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 max-w-lg">
+          <div className="grid gap-4 max-w-xs">
             <StatCard
               href="/admin/assets"
               icon={Package}
@@ -301,14 +285,6 @@ export default function HomePage() {
               label="Mis activos"
               value={custodianStats?.assets ?? 0}
               sub="Bienes bajo tu custodia"
-              isLoading={isLoading}
-            />
-            <StatCard
-              icon={DollarSign}
-              color="text-primary bg-accent"
-              label="Valor total"
-              value={isLoading ? EMPTY_FIELD : fmt(custodianStats?.totalValue ?? 0)}
-              sub="Valor actual de tus activos"
               isLoading={isLoading}
             />
           </div>
