@@ -6,15 +6,10 @@ import {
   Patch,
   Post,
   Req,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import {
   ApiBearerAuth,
-  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -24,7 +19,6 @@ import { CreateBulkMovementDto } from './dto/create-bulk-movement.dto';
 import { ConfirmMovementDto } from './dto/confirm-movement.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
-import { fileFilter, uploadToBlob } from '../common/utils/blob-upload.util';
 import { AuthUser } from '../common/types/auth-user.type';
 
 @ApiTags('movements')
@@ -67,33 +61,18 @@ export class PendingMovementsController {
 
   @Patch('bulk/:groupId/confirm')
   @Roles('ADMIN')
-  @UseInterceptors(
-    FileInterceptor('acta', {
-      storage: memoryStorage(),
-      fileFilter,
-      limits: { fileSize: 10 * 1024 * 1024 },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary:
-      'Aprobar traspaso grupal (solo administrador), con acta firmada opcional',
+    summary: 'Aprobar traspaso grupal (solo administrador)',
   })
   @ApiParam({ name: 'groupId', description: 'ID del grupo de traspaso' })
   async confirmBulk(
     @Param('groupId') groupId: string,
     @Body() dto: ConfirmMovementDto,
-    @UploadedFile() file: Express.Multer.File,
     @Req() req: { user: AuthUser },
   ) {
-    let actaUrl: string | null = null;
-    if (file) {
-      actaUrl = await uploadToBlob('actas', file);
-    }
     return this.movementsService.confirmBulk(
       groupId,
       dto,
-      actaUrl,
       req.user?.sub,
       req.user?.role,
     );

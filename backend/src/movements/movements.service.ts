@@ -135,7 +135,6 @@ export class MovementsService {
     assetId: number,
     movementId: number,
     dto: ConfirmMovementDto,
-    actaUrl: string | null,
     callerUserId?: number,
     callerRole?: string,
   ) {
@@ -160,7 +159,6 @@ export class MovementsService {
           status: 'COMPLETADO',
           confirmedAt: new Date(),
           confirmedByUserId: callerUserId,
-          actaUrl: actaUrl ?? movement.actaUrl,
           ...(dto.note
             ? {
                 note: movement.note
@@ -359,7 +357,6 @@ export class MovementsService {
   async confirmBulk(
     groupId: string,
     dto: ConfirmMovementDto,
-    actaUrl: string | null,
     callerUserId?: number,
     callerRole?: string,
   ) {
@@ -387,7 +384,6 @@ export class MovementsService {
           status: 'COMPLETADO',
           confirmedAt: new Date(),
           confirmedByUserId: callerUserId,
-          ...(actaUrl ? { actaUrl } : {}),
         },
       });
 

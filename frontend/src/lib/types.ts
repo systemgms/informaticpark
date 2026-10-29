@@ -63,7 +63,6 @@ export interface AssetMovement {
   id: number;
   transferDate: string;
   note?: string | null;
-  actaUrl?: string | null;
   status: MovementStatus;
   confirmedAt?: string | null;
   assetId: number;

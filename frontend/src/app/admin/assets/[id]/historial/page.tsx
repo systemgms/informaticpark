@@ -19,7 +19,6 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EMPTY_FIELD } from '@/lib/display';
 import {
   ArrowRight,
-  FileText,
   Plus,
   CheckCircle,
   XCircle,
@@ -61,7 +60,6 @@ interface MovementFormValues {
 
 interface ConfirmFormValues {
   note: string;
-  acta: File | null;
 }
 
 interface MovementPayload {
@@ -97,7 +95,7 @@ export default function AssetMovementHistoryPage() {
   const [rejecting, setRejecting] = useState<RejectingMovement | null>(null);
 
   const [form, setForm] = useState<MovementFormValues>({ toCustodianId: '', toLocationId: '', note: '' });
-  const [confirmForm, setConfirmForm] = useState<ConfirmFormValues>({ note: '', acta: null });
+  const [confirmForm, setConfirmForm] = useState<ConfirmFormValues>({ note: '' });
 
   const [statusFilter, setStatusFilter] = useState<MovementStatus | ''>('');
   const [dateFrom, setDateFrom] = useState('');
@@ -173,23 +171,21 @@ export default function AssetMovementHistoryPage() {
   async function handleConfirm(movementId: number, groupId?: string | null) {
     setIsSaving(true);
     try {
-      const fd = new FormData();
-      if (confirmForm.note) fd.append('note', confirmForm.note);
-      if (confirmForm.acta) fd.append('acta', confirmForm.acta);
+      const payload = confirmForm.note ? { note: confirmForm.note } : {};
 
       if (groupId) {
-        await api.movements.confirmBulk(groupId, fd);
+        await api.movements.confirmBulk(groupId, payload);
         const updated = await api.movements.getByAsset(assetId);
         setMovements(updated);
       } else {
-        const updated = await api.movements.confirm(assetId, movementId, fd);
+        const updated = await api.movements.confirm(assetId, movementId, payload);
         setMovements((prev) => prev.map((m) => (m.id === movementId ? updated : m)));
       }
 
       const updatedAsset = await api.assets.getById(assetId);
       setAsset(updatedAsset);
       setConfirmingId(null);
-      setConfirmForm({ note: '', acta: null });
+      setConfirmForm({ note: '' });
       toast('Traspaso aprobado', 'success');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al aprobar el traspaso';
@@ -455,16 +451,6 @@ export default function AssetMovementHistoryPage() {
                           {m.note && <p className="text-muted-foreground">{m.note}</p>}
                         </div>
                         <div className="flex flex-col gap-1 items-end text-xs text-muted-foreground shrink-0">
-                          {m.actaUrl && (
-                            <a
-                              href={m.actaUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-primary hover:underline"
-                            >
-                              <FileText className="w-3.5 h-3.5" /> Ver acta
-                            </a>
-                          )}
                           <span>Iniciado por: {m.registeredBy?.name ?? EMPTY_FIELD}</span>
                           {m.confirmedBy && <span>Confirmado por: {m.confirmedBy.name}</span>}
                         </div>
@@ -500,16 +486,6 @@ export default function AssetMovementHistoryPage() {
                           <p className="text-sm font-medium">
                             {m.groupId ? 'Aprobar traspaso del grupo' : 'Aprobar traspaso'}
                           </p>
-                          <div className="grid gap-2">
-                            <Label className="text-xs">
-                              Acta firmada por ambas partes (PDF, JPG o PNG, máx. 10 MB)
-                            </Label>
-                            <Input
-                              type="file"
-                              accept=".pdf,.jpg,.jpeg,.png"
-                              onChange={(e) => setConfirmForm({ ...confirmForm, acta: e.target.files?.[0] ?? null })}
-                            />
-                          </div>
                           <div className="grid gap-2">
                             <Label className="text-xs">Observaciones de la recepción</Label>
                             <Input
