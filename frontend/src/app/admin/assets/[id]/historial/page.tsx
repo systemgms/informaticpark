@@ -190,9 +190,9 @@ export default function AssetMovementHistoryPage() {
       setAsset(updatedAsset);
       setConfirmingId(null);
       setConfirmForm({ note: '', acta: null });
-      toast('Recepción confirmada exitosamente', 'success');
+      toast('Traspaso aprobado', 'success');
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Error al confirmar recepción';
+      const message = error instanceof Error ? error.message : 'Error al aprobar el traspaso';
       toast(message, 'error');
     } finally {
       setIsSaving(false);
@@ -418,7 +418,7 @@ export default function AssetMovementHistoryPage() {
               <div className="space-y-3">
                 {paginatedMovements.map((m) => {
                   const isPending = m.status === 'PENDIENTE';
-                  const canAct = isPending && (isAdmin || user?.custodianId === m.toCustodianId);
+                  const canAct = isPending && isAdmin;
                   const isConfirming = confirmingId === m.id;
 
                   return (
@@ -474,7 +474,7 @@ export default function AssetMovementHistoryPage() {
                         <div className="flex gap-2 pt-1 border-t">
                           <Button size="sm" onClick={() => setConfirmingId(m.id)}>
                             <CheckCircle className="w-3.5 h-3.5 mr-1.5" />
-                            {m.groupId ? 'Confirmar grupo' : 'Confirmar recepción'}
+                            {m.groupId ? 'Aprobar grupo' : 'Aprobar traspaso'}
                           </Button>
                           <Button
                             size="sm"
@@ -489,10 +489,16 @@ export default function AssetMovementHistoryPage() {
                         </div>
                       )}
 
+                      {isPending && !isAdmin && (
+                        <p className="text-xs text-muted-foreground pt-1 border-t">
+                          Pendiente de aprobación del administrador
+                        </p>
+                      )}
+
                       {isConfirming && (
                         <div className="border-t pt-3 space-y-3">
                           <p className="text-sm font-medium">
-                            {m.groupId ? 'Confirmar recepción del grupo' : 'Confirmar recepción del bien'}
+                            {m.groupId ? 'Aprobar traspaso del grupo' : 'Aprobar traspaso'}
                           </p>
                           <div className="grid gap-2">
                             <Label className="text-xs">
