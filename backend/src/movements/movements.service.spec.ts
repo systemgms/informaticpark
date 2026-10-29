@@ -266,7 +266,6 @@ describe('MovementsService', () => {
         1,
         1,
         { note: 'Recibido' },
-        null,
         2,
         'ADMIN',
       );
@@ -285,7 +284,7 @@ describe('MovementsService', () => {
       prisma.assetMovement.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.confirm(1, 999, { note: 'Test' }, null, 1, 'ADMIN'),
+        service.confirm(1, 999, { note: 'Test' }, 1, 'ADMIN'),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -309,7 +308,7 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirm(1, 1, { note: 'Test' }, null, 1, 'ADMIN'),
+        service.confirm(1, 1, { note: 'Test' }, 1, 'ADMIN'),
       ).rejects.toThrow(BadRequestException);
 
       expect(txAssetUpdate).not.toHaveBeenCalled();
@@ -338,7 +337,7 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirm(1, 1, { note: 'Test' }, null, 2, 'ADMIN'),
+        service.confirm(1, 1, { note: 'Test' }, 2, 'ADMIN'),
       ).rejects.toThrow(ConflictException);
 
       expect(txAssetUpdate).not.toHaveBeenCalled();
@@ -348,7 +347,7 @@ describe('MovementsService', () => {
       prisma.assetMovement.findUnique.mockResolvedValue(mockMovement);
 
       await expect(
-        service.confirm(1, 1, { note: 'Test' }, null, 2, 'USER'),
+        service.confirm(1, 1, { note: 'Test' }, 2, 'USER'),
       ).rejects.toThrow(ForbiddenException);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -483,7 +482,6 @@ describe('MovementsService', () => {
       const result = await service.confirmBulk(
         'group-1',
         { note: 'Recibido' },
-        null,
         2,
         'ADMIN',
       );
@@ -503,7 +501,7 @@ describe('MovementsService', () => {
       prisma.assetMovement.findMany.mockResolvedValue([mockGroupMovement]);
 
       await expect(
-        service.confirmBulk('group-1', { note: 'Test' }, null, 2, 'USER'),
+        service.confirmBulk('group-1', { note: 'Test' }, 2, 'USER'),
       ).rejects.toThrow(ForbiddenException);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -530,7 +528,7 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirmBulk('group-1', { note: 'Test' }, null, 1, 'ADMIN'),
+        service.confirmBulk('group-1', { note: 'Test' }, 1, 'ADMIN'),
       ).rejects.toThrow(BadRequestException);
 
       expect(txAssetFindMany).not.toHaveBeenCalled();
@@ -559,7 +557,7 @@ describe('MovementsService', () => {
       );
 
       await expect(
-        service.confirmBulk('group-1', { note: 'Test' }, null, 2, 'ADMIN'),
+        service.confirmBulk('group-1', { note: 'Test' }, 2, 'ADMIN'),
       ).rejects.toThrow(ConflictException);
 
       expect(txAssetUpdateMany).not.toHaveBeenCalled();

@@ -286,8 +286,11 @@ export const api = {
     getPendingForMe: () => fetcher<AssetMovement[]>('/movements/pending'),
     create: (assetId: number, data: { toCustodianId?: number; toLocationId?: number; note?: string }) =>
       fetcher<AssetMovement>(`/assets/${assetId}/movements`, { method: 'POST', body: JSON.stringify(data) }),
-    confirm: (assetId: number, movementId: number, formData: FormData) =>
-      fetcherMultipart<AssetMovement>(`/assets/${assetId}/movements/${movementId}/confirm`, formData, 'PATCH'),
+    confirm: (assetId: number, movementId: number, data: { note?: string }) =>
+      fetcher<AssetMovement>(`/assets/${assetId}/movements/${movementId}/confirm`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
     reject: (assetId: number, movementId: number) =>
       fetcher<AssetMovement>(`/assets/${assetId}/movements/${movementId}/reject`, { method: 'PATCH' }),
     createBulk: (data: { assetIds: number[]; toCustodianId?: number; toLocationId?: number; note?: string }) =>
@@ -295,8 +298,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       }),
-    confirmBulk: (groupId: string, formData: FormData) =>
-      fetcherMultipart<BulkMovementActionResult>(`/movements/bulk/${groupId}/confirm`, formData, 'PATCH'),
+    confirmBulk: (groupId: string, data: { note?: string }) =>
+      fetcher<BulkMovementActionResult>(`/movements/bulk/${groupId}/confirm`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
     rejectBulk: (groupId: string) =>
       fetcher<BulkMovementActionResult>(`/movements/bulk/${groupId}/reject`, { method: 'PATCH' }),
   },

@@ -6,15 +6,10 @@ import {
   Patch,
   Post,
   Req,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
 import {
   ApiBearerAuth,
-  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -25,7 +20,6 @@ import { ConfirmMovementDto } from './dto/confirm-movement.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
-import { fileFilter, uploadToBlob } from '../common/utils/blob-upload.util';
 import { AuthUser } from '../common/types/auth-user.type';
 
 @ApiTags('movements')
@@ -57,16 +51,8 @@ export class MovementsController {
 
   @Patch(':movementId/confirm')
   @Roles('ADMIN')
-  @UseInterceptors(
-    FileInterceptor('acta', {
-      storage: memoryStorage(),
-      fileFilter,
-      limits: { fileSize: 10 * 1024 * 1024 },
-    }),
-  )
-  @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Aprobar traspaso (solo administrador), con acta firmada opcional',
+    summary: 'Aprobar traspaso (solo administrador)',
   })
   @ApiParam({ name: 'assetId', description: 'ID del activo' })
   @ApiParam({ name: 'movementId', description: 'ID del traspaso' })
@@ -74,18 +60,12 @@ export class MovementsController {
     @Param('assetId', ParseIdPipe) assetId: number,
     @Param('movementId', ParseIdPipe) movementId: number,
     @Body() dto: ConfirmMovementDto,
-    @UploadedFile() file: Express.Multer.File,
     @Req() req: { user: AuthUser },
   ) {
-    let actaUrl: string | null = null;
-    if (file) {
-      actaUrl = await uploadToBlob('actas', file);
-    }
     return this.movementsService.confirm(
       assetId,
       movementId,
       dto,
-      actaUrl,
       req.user?.sub,
       req.user?.role,
     );
