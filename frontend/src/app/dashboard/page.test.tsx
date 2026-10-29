@@ -52,6 +52,7 @@ describe('HomePage', () => {
     expect(screen.getByText('9')).toBeDefined();
     expect(screen.getByText(/activos sin custodio asignado/)).toBeDefined();
     expect(screen.getByText(/activos sin ubicación asignada/)).toBeDefined();
+    expect(screen.queryByText('Valor total del parque')).toBeNull();
   });
 
   it('renders custodian stats from getStats for a non-admin user', async () => {
@@ -62,6 +63,7 @@ describe('HomePage', () => {
     await waitFor(() => expect(api.assets.getStats).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText('123')).toBeDefined());
     expect(api.users.getAll).not.toHaveBeenCalled();
+    expect(screen.queryByText('Valor total')).toBeNull();
   });
 
   it('titles the admin heading in Spanish sentence case', async () => {
@@ -92,7 +94,6 @@ describe('HomePage', () => {
     expect(alert.textContent).toContain('No se pudieron cargar las estadísticas');
     expect(alert.textContent).toContain('No se pudo conectar con el servidor');
     expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('Valor total del parque')).toBeNull();
   });
 
   it('shows an error instead of zeroed stats when the custodian stats fail to load', async () => {
@@ -103,7 +104,6 @@ describe('HomePage', () => {
 
     await screen.findByRole('alert');
     expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('Valor total')).toBeNull();
   });
 
   it('loads the stats again when the user retries after an error', async () => {

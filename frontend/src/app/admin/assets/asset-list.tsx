@@ -33,10 +33,6 @@ interface AssetListProps {
   onDeleteClick: (id: number) => void;
 }
 
-function formatValue(value?: number | null): string {
-  return value != null ? `$${value.toFixed(2)}` : EMPTY_FIELD;
-}
-
 interface AssetActionsProps {
   asset: Asset;
   isAdmin: boolean;
@@ -112,9 +108,6 @@ export function AssetList({ assets, isLoading, error, isAdmin, hasSearch, onDele
                       <TechnicalValue value={asset.code} />
                     </p>
                   </div>
-                  <p className="text-sm">
-                    <TechnicalValue value={asset.currentValue != null ? formatValue(asset.currentValue) : null} />
-                  </p>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {[asset.brand, asset.model].filter(Boolean).join(' ') || EMPTY_FIELD}
@@ -141,7 +134,6 @@ export function AssetList({ assets, isLoading, error, isAdmin, hasSearch, onDele
                 <TableHead>Marca / Modelo</TableHead>
                 <TableHead>Ubicación</TableHead>
                 <TableHead>Condición</TableHead>
-                <TableHead>Valor actual</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -164,9 +156,6 @@ export function AssetList({ assets, isLoading, error, isAdmin, hasSearch, onDele
                     <TableCell>
                       <Skeleton className="h-4 w-20" />
                     </TableCell>
-                    <TableCell>
-                      <Skeleton className="h-4 w-16" />
-                    </TableCell>
                     <TableCell className="text-right">
                       <Skeleton className="ml-auto h-8 w-16" />
                     </TableCell>
@@ -174,13 +163,13 @@ export function AssetList({ assets, isLoading, error, isAdmin, hasSearch, onDele
                 ))
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={6}>
                     <ListErrorState message={error} />
                   </TableCell>
                 </TableRow>
               ) : assets.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7}>
+                  <TableCell colSpan={6}>
                     <ListEmptyState icon={Package} message={emptyMessage} action={emptyAction} />
                   </TableCell>
                 </TableRow>
@@ -197,9 +186,6 @@ export function AssetList({ assets, isLoading, error, isAdmin, hasSearch, onDele
                     <TableCell className="text-muted-foreground">{asset.location || EMPTY_FIELD}</TableCell>
                     <TableCell>
                       <ConditionBadge condition={asset.condition} />
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      <TechnicalValue value={asset.currentValue != null ? formatValue(asset.currentValue) : null} />
                     </TableCell>
                     <TableCell className="text-right">
                       <AssetActions asset={asset} isAdmin={isAdmin} onDeleteClick={onDeleteClick} />
