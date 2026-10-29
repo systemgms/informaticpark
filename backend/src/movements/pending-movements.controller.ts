@@ -23,6 +23,7 @@ import { MovementsService } from './movements.service';
 import { CreateBulkMovementDto } from './dto/create-bulk-movement.dto';
 import { ConfirmMovementDto } from './dto/confirm-movement.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../auth/roles.decorator';
 import { fileFilter, uploadToBlob } from '../common/utils/blob-upload.util';
 import { AuthUser } from '../common/types/auth-user.type';
 
@@ -35,9 +36,13 @@ export class PendingMovementsController {
 
   @Get('pending')
   @ApiOperation({
-    summary: 'Traspasos pendientes de confirmar para el custodio autenticado',
+    summary:
+      'Traspasos pendientes de aprobación. El administrador ve todos; el custodio ve los dirigidos a él (solo lectura)',
   })
-  async pendingForMe(@Req() req: { user: { custodianId?: number | null } }) {
+  async pendingForMe(@Req() req: { user: AuthUser }) {
+    if (req.user?.role === 'ADMIN') {
+      return this.movementsService.findAllPending();
+    }
     const custodianId = req.user?.custodianId;
     if (!custodianId) return [];
     return this.movementsService.findPendingForCustodian(custodianId);
@@ -61,6 +66,7 @@ export class PendingMovementsController {
   }
 
   @Patch('bulk/:groupId/confirm')
+  @Roles('ADMIN')
   @UseInterceptors(
     FileInterceptor('acta', {
       storage: memoryStorage(),
@@ -71,7 +77,7 @@ export class PendingMovementsController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary:
-      'Confirmar traspaso grupal — subir acta firmada y confirmar todos los movimientos del grupo',
+      'Aprobar traspaso grupal (solo administrador), con acta firmada opcional',
   })
   @ApiParam({ name: 'groupId', description: 'ID del grupo de traspaso' })
   async confirmBulk(
@@ -90,24 +96,20 @@ export class PendingMovementsController {
       actaUrl,
       req.user?.sub,
       req.user?.role,
-      req.user?.custodianId,
     );
   }
 
   @Patch('bulk/:groupId/reject')
+  @Roles('ADMIN')
   @ApiOperation({
     summary:
-      'Rechazar traspaso grupal — rechaza todos los movimientos del grupo',
+      'Rechazar traspaso grupal (solo administrador). Rechaza todos los movimientos del grupo',
   })
   @ApiParam({ name: 'groupId', description: 'ID del grupo de traspaso' })
   async rejectBulk(
     @Param('groupId') groupId: string,
     @Req() req: { user: AuthUser },
   ) {
-    return this.movementsService.rejectBulk(
-      groupId,
-      req.user?.role,
-      req.user?.custodianId,
-    );
+    return this.movementsService.rejectBulk(groupId, req.user?.role);
   }
 }

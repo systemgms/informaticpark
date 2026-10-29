@@ -123,6 +123,44 @@ function StatsError({ message, onRetry }: StatsErrorProps) {
   );
 }
 
+interface PendingTransfersProps {
+  movements: AssetMovement[];
+  suffix: string;
+}
+
+function PendingTransfers({ movements, suffix }: PendingTransfersProps) {
+  if (movements.length === 0) return null;
+  const plural = movements.length > 1 ? 's' : '';
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 text-warning-text">
+        <Clock className="w-4 h-4" />
+        <span className="font-semibold text-sm">
+          {movements.length} traspaso{plural} pendiente{plural} {suffix}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {movements.map((m) => (
+          <Link
+            key={m.id}
+            href={`/admin/assets/${m.assetId}/historial`}
+            className="flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 hover:bg-warning-border/40 transition-colors"
+          >
+            <div className="text-sm">
+              <span className="font-medium text-warning-text">{m.asset?.assetName ?? `Activo #${m.assetId}`}</span>
+              {m.asset?.code && <span className="text-warning-text ml-2 font-mono text-xs">{m.asset.code}</span>}
+              <p className="text-warning-text text-xs mt-0.5">Enviado por: {m.registeredBy?.name ?? EMPTY_FIELD}</p>
+            </div>
+            <span className="text-xs text-warning-text shrink-0 inline-flex items-center gap-1">
+              Ver traspaso <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
@@ -142,11 +180,12 @@ export default function HomePage() {
       setError(null);
       try {
         if (isAdmin) {
-          const [users, custodians, locations, stats] = await Promise.all([
+          const [users, custodians, locations, stats, pending] = await Promise.all([
             api.users.getAll({ limit: 1 }),
             api.custodians.getAll({ limit: 1 }),
             api.locations.getAll({ limit: 1 }),
             api.assets.getStats(),
+            api.movements.getPendingForMe(),
           ]);
           if (isCancelled) return;
           setAdminStats({
@@ -158,6 +197,7 @@ export default function HomePage() {
             withoutCustodian: stats.withoutCustodian,
             withoutLocation: stats.withoutLocation,
           });
+          setPendingMovements(pending || []);
         } else {
           const [stats, pending] = await Promise.all([api.assets.getStats(), api.movements.getPendingForMe()]);
           if (isCancelled) return;
@@ -248,6 +288,8 @@ export default function HomePage() {
               <AlertCard label="activos sin ubicación asignada" value={adminStats.withoutLocation} />
             </div>
           )}
+
+          {!isLoading && <PendingTransfers movements={pendingMovements} suffix="de aprobar" />}
         </>
       ) : (
         <div className="space-y-6">
@@ -271,38 +313,8 @@ export default function HomePage() {
             />
           </div>
 
-          {!isLoading && pendingMovements.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 text-warning-text">
-                <Clock className="w-4 h-4" />
-                <span className="font-semibold text-sm">
-                  {pendingMovements.length} traspaso{pendingMovements.length > 1 ? 's' : ''} pendiente
-                  {pendingMovements.length > 1 ? 's' : ''} de confirmar
-                </span>
-              </div>
-              <div className="flex flex-col gap-2">
-                {pendingMovements.map((m) => (
-                  <Link
-                    key={m.id}
-                    href={`/admin/assets/${m.assetId}/historial`}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-subtle px-4 py-3 hover:bg-warning-border/40 transition-colors"
-                  >
-                    <div className="text-sm">
-                      <span className="font-medium text-warning-text">
-                        {m.asset?.assetName ?? `Activo #${m.assetId}`}
-                      </span>
-                      {m.asset?.code && <span className="text-warning-text ml-2 font-mono text-xs">{m.asset.code}</span>}
-                      <p className="text-warning-text text-xs mt-0.5">
-                        Enviado por: {m.registeredBy?.name ?? EMPTY_FIELD}
-                      </p>
-                    </div>
-                    <span className="text-xs text-warning-text shrink-0 inline-flex items-center gap-1">
-                      Ver traspaso <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
+          {!isLoading && (
+            <PendingTransfers movements={pendingMovements} suffix="de aprobación del administrador" />
           )}
         </div>
       )}

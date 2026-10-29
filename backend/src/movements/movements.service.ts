@@ -138,22 +138,19 @@ export class MovementsService {
     actaUrl: string | null,
     callerUserId?: number,
     callerRole?: string,
-    callerCustodianId?: number | null,
   ) {
+    if (callerRole !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Solo un administrador puede aprobar traspasos',
+      );
+    }
+
     const movement = await this.prisma.assetMovement.findUnique({
       where: { id: movementId },
     });
 
     if (!movement || movement.assetId !== assetId) {
       throw new NotFoundException('Traspaso no encontrado');
-    }
-
-    if (callerRole !== 'ADMIN') {
-      if (!callerCustodianId || movement.toCustodianId !== callerCustodianId) {
-        throw new ForbiddenException(
-          'Solo el custodio receptor puede confirmar este traspaso',
-        );
-      }
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -204,26 +201,19 @@ export class MovementsService {
     });
   }
 
-  async reject(
-    assetId: number,
-    movementId: number,
-    callerRole?: string,
-    callerCustodianId?: number | null,
-  ) {
+  async reject(assetId: number, movementId: number, callerRole?: string) {
+    if (callerRole !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Solo un administrador puede rechazar traspasos',
+      );
+    }
+
     const movement = await this.prisma.assetMovement.findUnique({
       where: { id: movementId },
     });
 
     if (!movement || movement.assetId !== assetId) {
       throw new NotFoundException('Traspaso no encontrado');
-    }
-
-    if (callerRole !== 'ADMIN') {
-      if (!callerCustodianId || movement.toCustodianId !== callerCustodianId) {
-        throw new ForbiddenException(
-          'Solo el custodio receptor puede rechazar este traspaso',
-        );
-      }
     }
 
     const rejected = await this.prisma.assetMovement.updateMany({
@@ -259,6 +249,17 @@ export class MovementsService {
     return this.prisma.assetMovement.findMany({
       where: { assetId },
       include: MOVEMENT_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  findAllPending() {
+    return this.prisma.assetMovement.findMany({
+      where: { status: 'PENDIENTE' },
+      include: {
+        ...MOVEMENT_INCLUDE,
+        asset: { select: { id: true, assetName: true, code: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -361,8 +362,13 @@ export class MovementsService {
     actaUrl: string | null,
     callerUserId?: number,
     callerRole?: string,
-    callerCustodianId?: number | null,
   ) {
+    if (callerRole !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Solo un administrador puede aprobar traspasos',
+      );
+    }
+
     const movements = await this.prisma.assetMovement.findMany({
       where: { groupId, status: 'PENDIENTE' },
     });
@@ -371,19 +377,6 @@ export class MovementsService {
       throw new NotFoundException(
         'Traspaso grupal no encontrado o ya procesado',
       );
-    }
-
-    if (callerRole !== 'ADMIN') {
-      for (const movement of movements) {
-        if (
-          !callerCustodianId ||
-          movement.toCustodianId !== callerCustodianId
-        ) {
-          throw new ForbiddenException(
-            'Solo el custodio receptor puede confirmar este traspaso',
-          );
-        }
-      }
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -475,11 +468,13 @@ export class MovementsService {
     });
   }
 
-  async rejectBulk(
-    groupId: string,
-    callerRole?: string,
-    callerCustodianId?: number | null,
-  ) {
+  async rejectBulk(groupId: string, callerRole?: string) {
+    if (callerRole !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Solo un administrador puede rechazar traspasos',
+      );
+    }
+
     const movements = await this.prisma.assetMovement.findMany({
       where: { groupId, status: 'PENDIENTE' },
     });
@@ -488,19 +483,6 @@ export class MovementsService {
       throw new NotFoundException(
         'Traspaso grupal no encontrado o ya procesado',
       );
-    }
-
-    if (callerRole !== 'ADMIN') {
-      for (const movement of movements) {
-        if (
-          !callerCustodianId ||
-          movement.toCustodianId !== callerCustodianId
-        ) {
-          throw new ForbiddenException(
-            'Solo el custodio receptor puede rechazar este traspaso',
-          );
-        }
-      }
     }
 
     const rejected = await this.prisma.assetMovement.updateMany({

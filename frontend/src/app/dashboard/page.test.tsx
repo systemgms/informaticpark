@@ -118,4 +118,35 @@ describe('HomePage', () => {
     await waitFor(() => expect(screen.getByText('123')).toBeDefined());
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  const pendingMovement = {
+    id: 11,
+    assetId: 42,
+    asset: { id: 42, assetName: 'Laptop Dell', code: 'LP-001' },
+    registeredBy: { id: 3, name: 'Ana' },
+  };
+
+  it('lists all pending transfers for an admin, waiting for approval', async () => {
+    authMock.mockReturnValue({ user: { id: 1, role: Role.ADMIN, custodianId: null } });
+    vi.mocked(api.movements.getPendingForMe).mockResolvedValue([pendingMovement] as never);
+
+    render(<HomePage />);
+
+    expect(await screen.findByText(/1 traspaso pendiente de aprobar/)).toBeDefined();
+    expect(screen.getByText('Laptop Dell')).toBeDefined();
+    expect(screen.getByRole('link', { name: /Laptop Dell/ }).getAttribute('href')).toBe(
+      '/admin/assets/42/historial',
+    );
+  });
+
+  it('shows pending transfers to a custodian as informational, awaiting admin approval', async () => {
+    authMock.mockReturnValue({ user: { id: 2, role: Role.USER, custodianId: 5 } });
+    vi.mocked(api.movements.getPendingForMe).mockResolvedValue([pendingMovement] as never);
+
+    render(<HomePage />);
+
+    expect(
+      await screen.findByText(/1 traspaso pendiente de aprobación del administrador/),
+    ).toBeDefined();
+  });
 });

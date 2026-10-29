@@ -23,6 +23,7 @@ import { MovementsService } from './movements.service';
 import { CreateMovementDto } from './dto/create-movement.dto';
 import { ConfirmMovementDto } from './dto/confirm-movement.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../auth/roles.decorator';
 import { ParseIdPipe } from '../common/pipes/parse-id.pipe';
 import { fileFilter, uploadToBlob } from '../common/utils/blob-upload.util';
 import { AuthUser } from '../common/types/auth-user.type';
@@ -37,7 +38,7 @@ export class MovementsController {
   @Post()
   @ApiOperation({
     summary:
-      'Iniciar traspaso — queda PENDIENTE hasta que el receptor confirme',
+      'Iniciar traspaso (queda PENDIENTE hasta que un administrador lo apruebe)',
   })
   @ApiParam({ name: 'assetId', description: 'ID del activo' })
   async create(
@@ -55,6 +56,7 @@ export class MovementsController {
   }
 
   @Patch(':movementId/confirm')
+  @Roles('ADMIN')
   @UseInterceptors(
     FileInterceptor('acta', {
       storage: memoryStorage(),
@@ -64,7 +66,7 @@ export class MovementsController {
   )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Confirmar recepción — subir acta firmada por ambas partes',
+    summary: 'Aprobar traspaso (solo administrador), con acta firmada opcional',
   })
   @ApiParam({ name: 'assetId', description: 'ID del activo' })
   @ApiParam({ name: 'movementId', description: 'ID del traspaso' })
@@ -86,13 +88,14 @@ export class MovementsController {
       actaUrl,
       req.user?.sub,
       req.user?.role,
-      req.user?.custodianId,
     );
   }
 
   @Patch(':movementId/reject')
+  @Roles('ADMIN')
   @ApiOperation({
-    summary: 'Rechazar traspaso — el bien permanece con el custodio actual',
+    summary:
+      'Rechazar traspaso (solo administrador). El bien permanece con el custodio actual',
   })
   @ApiParam({ name: 'assetId', description: 'ID del activo' })
   @ApiParam({ name: 'movementId', description: 'ID del traspaso' })
@@ -101,12 +104,7 @@ export class MovementsController {
     @Param('movementId', ParseIdPipe) movementId: number,
     @Req() req: { user: AuthUser },
   ) {
-    return this.movementsService.reject(
-      assetId,
-      movementId,
-      req.user?.role,
-      req.user?.custodianId,
-    );
+    return this.movementsService.reject(assetId, movementId, req.user?.role);
   }
 
   @Get()
@@ -121,7 +119,8 @@ export class MovementsController {
 
   @Get('pending/me')
   @ApiOperation({
-    summary: 'Traspasos pendientes de confirmar para el custodio autenticado',
+    summary:
+      'Traspasos pendientes de aprobación dirigidos al custodio autenticado',
   })
   async pendingForMe(@Req() req: { user: AuthUser }) {
     const custodianId = req.user?.custodianId;
