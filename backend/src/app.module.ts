@@ -23,7 +23,7 @@ import { RolesGuard } from './auth/roles.guard';
       {
         name: 'default',
         ttl: 60000,
-        limit: 100000,
+        limit: 60,
       },
       {
         name: 'mutations',
