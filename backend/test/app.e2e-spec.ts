@@ -183,7 +183,7 @@ describe('App (e2e)', () => {
   });
 
   describe('Rate Limiting', () => {
-    it('POST /api/auth/login — should rate limit after 5 attempts', async () => {
+    it('POST /api/auth/login — should rate limit after 3 attempts', async () => {
       const attempts = Array.from({ length: 6 }, (_, i) =>
         request(app.getHttpServer())
           .post('/api/auth/login')

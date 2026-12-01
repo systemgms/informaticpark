@@ -21,7 +21,7 @@ export class AuthController {
 
   @Post('login')
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
   @ApiOperation({ summary: 'Login' })
   @ApiResponse({ status: 200, description: 'Token y datos del usuario' })
   @ApiResponse({ status: 401, description: 'Credenciales inválidas' })

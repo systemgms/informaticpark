@@ -1,0 +1,5 @@
+escenario,vus_max,duracion_s,peticiones,throughput_req_s,latencia_avg_ms,latencia_p95_ms,latencia_max_ms,tasa_error_pct,checks_pct
+e1-individual,1,127,85,0.67,6.44,12.42,48.49,0,100
+e2-carga-ligera,10,128,829,6.45,3.52,7.09,52.19,0,100
+e3-carga-moderada,50,158,4645,29.4,3.16,6.46,55.35,0,100
+e4-sostenida,20,310,4033,13.03,3.94,7.76,52.69,0,100

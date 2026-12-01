@@ -2,12 +2,12 @@
 
 | Métrica | Valor |
 |---|---|
-| Duración real | 125.09 s |
+| Duración real | 121.94 s |
 | Peticiones totales | 85 |
-| Throughput | 0.68 req/s |
-| Latencia promedio | 6.52 ms |
-| Latencia p95 | 10.11 ms |
-| Latencia máxima | 52.14 ms |
+| Throughput | 0.70 req/s |
+| Latencia promedio | 7.61 ms |
+| Latencia p95 | 13.82 ms |
+| Latencia máxima | 68.27 ms |
 | Tasa de error (http_req_failed) | 0.00% |
 | Checks exitosos | 100.00% |
 
@@ -15,9 +15,9 @@
 
 | Endpoint | Peticiones | p95 (ms) | Error % |
 |---|---|---|---|
-| assets_stats | 14 | 9.75 | 0.00 |
-| assets_list | 14 | 9.64 | 0.00 |
-| assets_search | 14 | 12.68 | 0.00 |
-| assets_detail | 14 | 8.01 | 0.00 |
-| custodian_assets | 14 | 8.34 | 0.00 |
-| public_assets | 14 | 7.14 | 0.00 |
+| assets_stats | 14 | 14.91 | 0.00 |
+| assets_list | 14 | 13.72 | 0.00 |
+| assets_search | 14 | 11.38 | 0.00 |
+| assets_detail | 14 | 9.58 | 0.00 |
+| custodian_assets | 14 | 11.20 | 0.00 |
+| public_assets | 14 | 11.62 | 0.00 |

@@ -49,9 +49,10 @@ Herramienta: [k6](https://k6.io/) (`k6 v2.3.0`).
 
 ## Seed y limpieza
 
-`seed.sql` inserta 14 custodios y 152 activos, todos con prefijo `LT`
-(identificador/código), replicando las cifras de la tesis (152 equipos, 14
-tenencias). Es idempotente (usa `ON CONFLICT DO NOTHING`).
+`seed.sql` inserta 46 custodios y 153 activos, todos con prefijo `LT`
+(identificador/código), replicando las cifras de producción (153 activos, 46
+custodios). Es idempotente (usa `ON CONFLICT DO NOTHING`). Si la base ya tiene
+un seed anterior (14 custodios, 152 activos), ejecuta antes `cleanup.sql`.
 
 ```bash
 cd load-tests
@@ -63,14 +64,27 @@ sembrados), que `journey.js` usa para elegir un id aleatorio en cada
 iteración (`GET /assets/:id`, `GET /custodians/:id`). Ese archivo no se
 versiona (ver `.gitignore`): es un artefacto de la corrida local.
 
-Limpieza (elimina exactamente las filas `LT %` y nada más):
+Si la base contiene datos que no son `LT` (por ejemplo, una copia de
+producción), regenera los ids con todos los registros no eliminados. Ojo:
+`seed.sql` vuelve a escribir `seed-data.json` solo con las filas `LT`, así
+que si lo ejecutas sobre esa base, corre también este paso después:
+
+```bash
+cd load-tests
+psql "postgresql://informaticpark:informaticpark_dev@localhost:5432/informaticpark" -f refresh-seed-data.sql
+```
+
+Limpieza de los datos sintéticos (elimina exactamente las filas `LT %` y nada más):
 
 ```bash
 psql "postgresql://informaticpark:informaticpark_dev@localhost:5432/informaticpark" -f load-tests/cleanup.sql
 ```
 
-Verificar que la base vuelve al estado previo (1 activo, 1 custodio, 0
-ubicaciones, 1 usuario):
+> Esta limpieza solo borra los datos de `seed.sql`. Si la base es una copia de
+> producción, no vuelve a ningún estado "previo" con 1 activo y 1 custodio.
+
+Verificar la base sembrada con `seed.sql` (1 activo, 1 custodio, 0
+ubicaciones, 1 usuario, si se partió de la base inicial):
 
 ```bash
 psql "postgresql://informaticpark:informaticpark_dev@localhost:5432/informaticpark" \
@@ -79,6 +93,40 @@ psql "postgresql://informaticpark:informaticpark_dev@localhost:5432/informaticpa
   -c 'select count(*) from "Location";' \
   -c 'select count(*) from "User";'
 ```
+
+## Base de datos: copia local de producción
+
+Las corridas del 2026-10-12 usan una copia local de la base de producción,
+no el seed sintético. Para reproducirlas:
+
+1. **Backup de producción (solo lectura)**, con la URL directa de Supabase
+   (`DIRECT_URL` de `backend/.env`), fuera del repositorio:
+   ```bash
+   pg_dump "$DIRECT_URL" -Fc --no-owner --no-acl -f ~/backups/informaticpark/prod-<fecha>.dump
+   ```
+2. **Restaurar en la base local** (sobrescribe `informaticpark`):
+   ```bash
+   pg_restore --clean --if-exists --no-owner --no-acl \
+     -d "postgresql://informaticpark:informaticpark_dev@localhost:5432/informaticpark" \
+     ~/backups/informaticpark/prod-<fecha>.dump
+   ```
+   Se esperan 4 errores ignorados, todos de objetos de Supabase
+   (`transaction_timeout` y la extensión `supabase_vault`). No afectan a las
+   tablas de la aplicación.
+3. **Verificar conteos** (`Asset` 153, `Custodian` 46, `Location` 41, `User` 1
+   en la corrida de 2026-10-12) y regenerar los ids con `refresh-seed-data.sql`.
+4. **Credenciales de admin:** el único usuario que viene de producción no
+   tiene una contraseña conocida por este flujo. Cambia la contraseña solo en
+   la copia local (nunca en producción) y pásala por entorno, sin escribirla en
+   ningún archivo versionado:
+   ```bash
+   k6 run -e SEARCH_TERM=Computador -e ADMIN_EMAIL=<email> -e ADMIN_PASSWORD=<clave> e1-individual.js
+   ```
+   Los valores por defecto de `config.js` (`admin@example.com` / `Admin123!`)
+   solo existen en el seed sintético, no en esta copia.
+
+`SEARCH_TERM` (por defecto `LT`) es el término que usa la búsqueda del
+journey. Debe existir en los datos de la base que se prueba.
 
 ## Ejecutar los escenarios
 
@@ -132,7 +180,7 @@ Por eso el journey usa `GET /custodians/:id`, que es la ruta real.
 corrida, en `setup()`, y el token resultante se reutiliza en todos los VUs.
 Esto es intencional, no una simplificación de conveniencia:
 `POST /auth/login` tiene su propio límite estricto
-(`@Throttle({ default: { limit: 5, ttl: 60000 } })`, 5/min por IP de
+(`@Throttle({ default: { limit: 3, ttl: 60000 } })`, 3/min por IP de
 cliente) -- meterlo en cada iteración, desde muchos VUs, produciría 429 casi
 de inmediato y esos 429 serían ruido del limitador de login, no una señal
 sobre los endpoints que realmente queremos medir. Es además más realista:

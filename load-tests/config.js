@@ -4,7 +4,7 @@
 // Override any value with `-e NAME=value` when invoking `k6 run`, e.g.:
 //   k6 run -e BASE_URL=http://localhost:4000/api e1-individual.js
 
-// Backend base URL. Defaults to the local NestJS API (see root CLAUDE.md).
+// Backend base URL. Defaults to the local NestJS API.
 export const BASE_URL = __ENV.BASE_URL || 'http://localhost:4000/api';
 
 // Admin credentials used to log in once per test run (see journey.js). These
