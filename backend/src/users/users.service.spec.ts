@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -263,6 +263,10 @@ describe('UsersService', () => {
   describe('setActive', () => {
     it('should set user active status', async () => {
       const inactiveUser = { ...mockUser, isActive: false };
+      prisma.user.findUnique.mockResolvedValue({
+        role: Role.USER,
+        isActive: true,
+      });
       prisma.user.update.mockResolvedValue(inactiveUser);
 
       const result = await service.setActive(1, false);
@@ -279,6 +283,10 @@ describe('UsersService', () => {
   describe('softDelete', () => {
     it('should soft delete a user by setting isActive to false', async () => {
       const inactiveUser = { ...mockUser, isActive: false };
+      prisma.user.findUnique.mockResolvedValue({
+        role: Role.USER,
+        isActive: true,
+      });
       prisma.user.update.mockResolvedValue(inactiveUser);
 
       const result = await service.softDelete(1);
@@ -289,6 +297,63 @@ describe('UsersService', () => {
         data: { isActive: false },
         select: USER_SELECT,
       });
+    });
+  });
+
+  describe('last active admin protection', () => {
+    const adminTarget = { role: Role.ADMIN, isActive: true };
+
+    it('should block soft deleting the only active admin', async () => {
+      prisma.user.findUnique.mockResolvedValue(adminTarget);
+      prisma.user.count.mockResolvedValue(0);
+
+      await expect(service.softDelete(1)).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('should block deactivating the only active admin', async () => {
+      prisma.user.findUnique.mockResolvedValue(adminTarget);
+      prisma.user.count.mockResolvedValue(0);
+
+      await expect(service.setActive(1, false)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should block demoting the only active admin', async () => {
+      prisma.user.findUnique.mockResolvedValue(adminTarget);
+      prisma.user.count.mockResolvedValue(0);
+
+      await expect(
+        service.updateUserAsAdmin(1, { role: Role.USER }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('should allow deleting an admin when another active admin exists', async () => {
+      prisma.user.findUnique.mockResolvedValue(adminTarget);
+      prisma.user.count.mockResolvedValue(1);
+      prisma.user.update.mockResolvedValue({ ...mockUser, isActive: false });
+
+      await service.softDelete(1);
+
+      expect(prisma.user.count).toHaveBeenCalledWith({
+        where: { role: Role.ADMIN, isActive: true, id: { not: 1 } },
+      });
+      expect(prisma.user.update).toHaveBeenCalled();
+    });
+
+    it('should allow deleting a non-admin user', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        role: Role.USER,
+        isActive: true,
+      });
+      prisma.user.update.mockResolvedValue({ ...mockUser, isActive: false });
+
+      await service.softDelete(1);
+
+      expect(prisma.user.count).not.toHaveBeenCalled();
+      expect(prisma.user.update).toHaveBeenCalled();
     });
   });
 
@@ -337,7 +402,7 @@ describe('UsersService', () => {
       );
     });
 
-    it('should search inactive users too when includeInactive is true', async () => {
+    it('should search inactive users too when shouldIncludeInactive is true', async () => {
       prisma.user.findMany.mockResolvedValue([]);
 
       await service.findAll(1, 20, true, 'ana');

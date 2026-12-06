@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
@@ -122,6 +123,13 @@ export class UsersService {
       }
     }
 
+    const isLeavingAdmin =
+      (data.role !== undefined && data.role !== Role.ADMIN) ||
+      data.isActive === false;
+    if (isLeavingAdmin) {
+      await this.assertAnotherActiveAdminExists(id);
+    }
+
     const updateData: Prisma.UserUpdateInput = {};
 
     if (data.name !== undefined) updateData.name = data.name;
@@ -150,7 +158,32 @@ export class UsersService {
     }
   }
 
-  setActive(id: number, isActive: boolean) {
+  /**
+   * Blocks removing the last active ADMIN (by deleting, deactivating or
+   * demoting them), so the system never ends up without an administrator.
+   * Does nothing when the target is not an active ADMIN.
+   */
+  private async assertAnotherActiveAdminExists(id: number): Promise<void> {
+    const target = await this.prisma.user.findUnique({
+      where: { id },
+      select: { role: true, isActive: true },
+    });
+    if (!target || target.role !== Role.ADMIN || !target.isActive) return;
+
+    const otherAdmins = await this.prisma.user.count({
+      where: { role: Role.ADMIN, isActive: true, id: { not: id } },
+    });
+    if (otherAdmins === 0) {
+      throw new BadRequestException(
+        'No se puede eliminar, desactivar ni cambiar el rol del único administrador. Designa primero a otro administrador.',
+      );
+    }
+  }
+
+  async setActive(id: number, isActive: boolean) {
+    if (!isActive) {
+      await this.assertAnotherActiveAdminExists(id);
+    }
     return this.prisma.user.update({
       where: { id },
       data: { isActive },
@@ -163,11 +196,11 @@ export class UsersService {
   }
 
   private buildWhere(
-    includeInactive: boolean,
+    shouldIncludeInactive: boolean,
     search?: string,
   ): Prisma.UserWhereInput {
     return {
-      ...(includeInactive ? {} : { isActive: true }),
+      ...(shouldIncludeInactive ? {} : { isActive: true }),
       ...(search
         ? {
             OR: [
@@ -179,10 +212,15 @@ export class UsersService {
     };
   }
 
-  findAll(page = 1, limit = 20, includeInactive = false, search?: string) {
+  findAll(
+    page = 1,
+    limit = 20,
+    shouldIncludeInactive = false,
+    search?: string,
+  ) {
     const skip = (page - 1) * limit;
     return this.prisma.user.findMany({
-      where: this.buildWhere(includeInactive, search),
+      where: this.buildWhere(shouldIncludeInactive, search),
       select: USER_SELECT,
       orderBy: { createdAt: 'desc' },
       skip,
@@ -190,9 +228,9 @@ export class UsersService {
     });
   }
 
-  count(includeInactive = false, search?: string) {
+  count(shouldIncludeInactive = false, search?: string) {
     return this.prisma.user.count({
-      where: this.buildWhere(includeInactive, search),
+      where: this.buildWhere(shouldIncludeInactive, search),
     });
   }
 }
