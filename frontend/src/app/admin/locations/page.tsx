@@ -79,7 +79,7 @@ export default function LocationsAdminPage() {
         open={isDialogOpen}
         onOpenChange={setDialogOpen}
         title="Eliminar ubicación"
-        description="¿Estás seguro de que deseas eliminar esta ubicación? Los activos y custodios vinculados quedarán sin ubicación."
+        description="¿Estás seguro de que deseas eliminar esta ubicación? Solo se puede eliminar si no tiene activos asignados."
         confirmLabel="Eliminar"
         onConfirm={confirmDelete}
       />
