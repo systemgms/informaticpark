@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -84,6 +88,16 @@ export class LocationsService {
 
   async remove(id: number) {
     await this.findOne(id);
+
+    const assetCount = await this.prisma.asset.count({
+      where: { locationId: id, isDeleted: false },
+    });
+    if (assetCount > 0) {
+      throw new ConflictException(
+        'No se puede eliminar: la ubicación tiene activos asignados',
+      );
+    }
+
     return this.prisma.location.update({
       where: { id },
       data: { isDeleted: true },

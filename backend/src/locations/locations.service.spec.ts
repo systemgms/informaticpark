@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { LocationsService } from './locations.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +15,7 @@ describe('LocationsService', () => {
       delete: jest.Mock;
       count: jest.Mock;
     };
+    asset: { count: jest.Mock };
   };
 
   const mockLocation = {
@@ -38,6 +39,7 @@ describe('LocationsService', () => {
         delete: jest.fn(),
         count: jest.fn(),
       },
+      asset: { count: jest.fn().mockResolvedValue(0) },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -175,10 +177,25 @@ describe('LocationsService', () => {
 
       await service.remove(1);
 
+      expect(prisma.asset.count).toHaveBeenCalledWith({
+        where: { locationId: 1, isDeleted: false },
+      });
       expect(prisma.location.update).toHaveBeenCalledWith({
         where: { id: 1 },
         data: { isDeleted: true },
       });
+    });
+
+    it('should not delete a location that has assets', async () => {
+      prisma.location.findUnique.mockResolvedValue(mockLocation);
+      prisma.asset.count.mockResolvedValue(2);
+
+      await expect(service.remove(1)).rejects.toThrow(
+        new ConflictException(
+          'No se puede eliminar: la ubicación tiene activos asignados',
+        ),
+      );
+      expect(prisma.location.update).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException if location not found', async () => {
