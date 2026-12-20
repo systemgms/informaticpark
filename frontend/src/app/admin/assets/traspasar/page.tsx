@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Asset } from '@/lib/types';
@@ -42,6 +42,7 @@ export default function BulkTransferPage() {
   const [selectedAssets, setSelectedAssets] = useState<Map<number, Asset>>(new Map());
   const [isSaving, setIsSaving] = useState(false);
   const [form, setForm] = useState<BulkTransferForm>({ toCustodianId: '', toLocationId: '', note: '' });
+  const transferFormRef = useRef<HTMLDivElement>(null);
 
   const fetchAssets = useCallback(
     (params: { page: number; limit: number; search: string }) => api.assets.getAll(params),
@@ -62,6 +63,13 @@ export default function BulkTransferPage() {
   const selectedIds = useMemo(() => new Set(selectedAssets.keys()), [selectedAssets]);
   const selectedList = useMemo(() => Array.from(selectedAssets.values()), [selectedAssets]);
   const isAllOnPageSelected = assets.length > 0 && assets.every((asset) => selectedAssets.has(asset.id));
+
+  useEffect(() => {
+    if (selectedList.length > 0) {
+      transferFormRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- scroll only when the selection count changes
+  }, [selectedList.length]);
 
   function toggleSelect(asset: Asset) {
     setSelectedAssets((prev) => {
@@ -118,7 +126,7 @@ export default function BulkTransferPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-4">
         <BackButton href="/admin/assets" />
         <div className="min-w-0">
           <h1 className="break-words text-3xl font-semibold tracking-tight">Traspaso masivo</h1>
@@ -127,6 +135,98 @@ export default function BulkTransferPage() {
           </p>
         </div>
       </div>
+
+      {selectedList.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">
+              Datos del traspaso ({selectedList.length} activo{selectedList.length > 1 ? 's' : ''})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div ref={transferFormRef} className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {selectedList.map((asset) => (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    onClick={() => toggleSelect(asset)}
+                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs"
+                    aria-label={`Quitar ${asset.assetName} de la selección`}
+                  >
+                    {asset.assetName}
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-2">
+                    <Label>Custodio receptor</Label>
+                    <Select
+                      value={form.toCustodianId}
+                      onValueChange={(value) => setForm({ ...form, toCustodianId: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sin cambio de custodio" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {custodians.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.fullName} ({c.identifier})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Ubicación destino</Label>
+                    <Select
+                      value={form.toLocationId}
+                      onValueChange={(value) => setForm({ ...form, toLocationId: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Sin cambio de ubicación" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {locations.map((l) => (
+                          <SelectItem key={l.id} value={String(l.id)}>
+                            {[l.canton, l.parroquia].filter(Boolean).join(' / ')}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid gap-2">
+                  <Label>Observaciones</Label>
+                  <Textarea
+                    value={form.note}
+                    onChange={(e) => setForm({ ...form, note: e.target.value })}
+                    placeholder="Motivo del traspaso, notas generales, etc."
+                  />
+                </div>
+                {/* Sticky on mobile so the submit action stays reachable without scrolling past the asset list */}
+                <div className="sticky bottom-4 z-20 flex flex-col gap-2 rounded-lg bg-card p-4 sm:flex-row">
+                  <Button type="submit" disabled={isSaving} className="h-11 w-full cursor-pointer sm:w-auto">
+                    <Send className="mr-2 h-4 w-4" />
+                    {isSaving ? 'Registrando...' : `Traspasar ${selectedList.length} activo(s)`}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearSelection}
+                    className="h-11 w-full cursor-pointer sm:w-auto"
+                  >
+                    Limpiar selección
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -165,90 +265,6 @@ export default function BulkTransferPage() {
           {meta && <Pagination page={page} totalPages={meta.totalPages} onPageChange={setPage} />}
         </CardContent>
       </Card>
-
-      {selectedList.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">
-              Datos del traspaso ({selectedList.length} activo{selectedList.length > 1 ? 's' : ''})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {selectedList.map((asset) => (
-                <button
-                  key={asset.id}
-                  type="button"
-                  onClick={() => toggleSelect(asset)}
-                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs"
-                  aria-label={`Quitar ${asset.assetName} de la selección`}
-                >
-                  {asset.assetName}
-                  <X className="h-3 w-3" />
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="grid gap-2">
-                  <Label>Custodio receptor</Label>
-                  <Select
-                    value={form.toCustodianId}
-                    onValueChange={(value) => setForm({ ...form, toCustodianId: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sin cambio de custodio" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {custodians.map((c) => (
-                        <SelectItem key={c.id} value={String(c.id)}>
-                          {c.fullName} ({c.identifier})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="grid gap-2">
-                  <Label>Ubicación destino</Label>
-                  <Select
-                    value={form.toLocationId}
-                    onValueChange={(value) => setForm({ ...form, toLocationId: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sin cambio de ubicación" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {locations.map((l) => (
-                        <SelectItem key={l.id} value={String(l.id)}>
-                          {[l.canton, l.parroquia].filter(Boolean).join(' / ')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="grid gap-2">
-                <Label>Observaciones</Label>
-                <Textarea
-                  value={form.note}
-                  onChange={(e) => setForm({ ...form, note: e.target.value })}
-                  placeholder="Motivo del traspaso, notas generales, etc."
-                />
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="submit" disabled={isSaving} className="h-11 cursor-pointer">
-                  <Send className="mr-2 h-4 w-4" />
-                  {isSaving ? 'Registrando...' : `Traspasar ${selectedList.length} activo(s)`}
-                </Button>
-                <Button type="button" variant="outline" onClick={clearSelection} className="h-11 cursor-pointer">
-                  Limpiar selección
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
